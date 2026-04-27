@@ -32,21 +32,33 @@ input[type=range]{width:100%;accent-color:#7c3aed;cursor:pointer;}
 <div id="toast-host"></div>
 <div id="app"><div style="text-align:center;padding:60px 20px;color:#94a3b8;font-size:14px;">Loading RoomieMatch... please wait</div></div>
 <script>
-const BIN_ID="69ee303d856a68218974e4e2";
-const API_KEY="$2a$10$edY4GJD5Hqkt7neDIcyXZ.vLsR5ANKDXZ2DZMgOWbYMjI5HAc8YP6";
-const BIN_URL="https://api.jsonbin.io/v3/b/"+BIN_ID;
+const FB_URL="https://roomiematch-d19ca-default-rtdb.asia-southeast1.firebasedatabase.app/users.json";
  
 async function dbLoad(){
   try{
-    const r=await fetch(BIN_URL+"/latest",{headers:{"X-Master-Key":API_KEY,"X-Bin-Meta":"false"}});
+    const r=await fetch(FB_URL);
+    if(!r.ok){showLoadError("Database error ("+r.status+"). Please reload.");return null;}
     const d=await r.json();
-    return d.users||{};
-  }catch(e){return{};}
+    return d||{};
+  }catch(e){
+    console.error("dbLoad error:",e);
+    showLoadError("Could not connect to database. Check your internet and reload.");
+    return null;
+  }
 }
 async function dbSave(users){
   try{
-    await fetch(BIN_URL,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":API_KEY},body:JSON.stringify({users})});
-  }catch(e){}
+    await fetch(FB_URL,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(users)});
+  }catch(e){console.error("dbSave error:",e);}
+}
+function showLoadError(msg){
+  const app=document.getElementById("app");
+  app.innerHTML='<div style="text-align:center;padding:60px 20px;">'
+    +'<div style="font-size:40px;margin-bottom:12px;">⚠️</div>'
+    +'<div style="font-size:15px;font-weight:700;color:#1e293b;margin-bottom:8px;">Connection issue</div>'
+    +'<div style="font-size:13px;color:#64748b;line-height:1.7;margin-bottom:20px;">'+msg+'</div>'
+    +'<button onclick="window.location.reload()" style="padding:12px 24px;border-radius:12px;font-size:14px;font-weight:700;background:#7c3aed;color:white;border:none;box-shadow:0 4px 14px rgba(124,58,237,0.3);">Try again</button>'
+    +'</div>';
 }
  
 const IMP=["","Not bothered","Slightly matters","Matters","Really matters","Non-negotiable"];
@@ -143,25 +155,4 @@ function toast(msg,type){
   const host=document.getElementById("toast-host");
   const el=document.createElement("div");
   el.className="toast";
-  el.style.background=TC[type]||TC.info;
-  el.innerHTML="<span>"+(TI[type]||"💡")+"</span><span>"+msg+"</span>";
-  host.appendChild(el);
-  setTimeout(function(){el.classList.add("out");setTimeout(function(){el.remove();},400);},2600);
-}
- 
-let S={userKey:null,allData:{},tab:"profile",ps:null};
- 
-function render(){
-  const app=document.getElementById("app");
-  app.innerHTML="";
-  const wrap=document.createElement("div");
-  wrap.appendChild(buildHero());
-  const inner=document.createElement("div");
-  inner.style.padding="0 12px";
-  if(!S.userKey){inner.appendChild(buildAuth());}
-  else{inner.appendChild(buildUserBar());inner.appendChild(buildTabBar());inner.appendChild(buildContent());}
-  wrap.appendChild(inner);
-  app.appendChild(wrap);
-}
- 
-function build
+  el.styl

@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0"/>
+<title>RoomieMatch — Masters' Union 2027</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:system-ui,sans-serif;background:#f8fafc;min-height:100vh;}
+button{cursor:pointer;font-family:inherit;border:none;background:none;}
+input,textarea{font-family:inherit;}
+input[type=range]{width:100%;accent-color:#7c3aed;cursor:pointer;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes chipPop{0%{transform:scale(1)}35%{transform:scale(0.87)}65%{transform:scale(1.1)}100%{transform:scale(1)}}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(4px)}}
+@keyframes toastUp{from{opacity:0;transform:translateX(-50%) translateY(16px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+@keyframes toastDown{from{opacity:1;transform:translateX(-50%) translateY(0)}to{opacity:0;transform:translateX(-50%) translateY(10px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.fade-up{animation:fadeUp 0.3s ease both}
+.fade-in{animation:fadeIn 0.25s ease both}
+.chip-pop{animation:chipPop 0.28s ease}
+.shake-it{animation:shake 0.45s ease}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,0.4);border-top-color:white;border-radius:50%;animation:spin 0.7s linear infinite;display:inline-block;vertical-align:middle;}
+#app{max-width:480px;margin:0 auto;padding-bottom:60px;}
+#toast-host{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;}
+.toast{padding:11px 18px;border-radius:12px;font-size:13px;font-weight:600;white-space:nowrap;box-shadow:0 4px 20px rgba(0,0,0,0.25);display:flex;align-items:center;gap:8px;color:white;animation:toastUp 0.3s ease forwards;pointer-events:auto;}
+.toast.out{animation:toastDown 0.35s ease forwards;}
+</style>
+</head>
+<body>
+<div id="toast-host"></div>
+<div id="app"><div style="text-align:center;padding:60px 20px;color:#94a3b8;font-size:14px;">Loading RoomieMatch... please wait</div></div>
+<script>
+const BIN_ID="69ee303d856a68218974e4e2";
+const API_KEY="$2a$10$edY4GJD5Hqkt7neDIcyXZ.vLsR5ANKDXZ2DZMgOWbYMjI5HAc8YP6";
+const BIN_URL="https://api.jsonbin.io/v3/b/"+BIN_ID;
+ 
+async function dbLoad(){
+  try{
+    const r=await fetch(BIN_URL+"/latest",{headers:{"X-Master-Key":API_KEY,"X-Bin-Meta":"false"}});
+    const d=await r.json();
+    return d.users||{};
+  }catch(e){return{};}
+}
+async function dbSave(users){
+  try{
+    await fetch(BIN_URL,{method:"PUT",headers:{"Content-Type":"application/json","X-Master-Key":API_KEY},body:JSON.stringify({users})});
+  }catch(e){}
+}
+ 
+const IMP=["","Not bothered","Slightly matters","Matters","Really matters","Non-negotiable"];
+const SECTIONS=[
+  {title:"👤 Identity & Background",attrs:[
+    {id:"accommodation",q:"What are you looking for?",opts:["Hostel — double sharing","Flatmate / PG outside campus"],note:"This filters your matches — you'll only see people with the same preference."},
+    {id:"gender",q:"Gender?",opts:["Male","Female","Non-binary / Prefer not to say"]},
+    {id:"ageBracket",q:"Age bracket?",opts:["20-22","23-25","26-28","29+"]},
+    {id:"homeState",q:"Home state / region?",opts:["North India","South India","East India","West India","Central India","Northeast India","Outside India"]},
+    {id:"motherTongue",q:"Mother tongue?",opts:["Hindi","Tamil","Telugu","Kannada","Malayalam","Bengali","Marathi","Gujarati","Punjabi","Odia","Other"]},
+    {id:"langComfort",q:"Languages you speak at home?",opts:["Hindi","English","Regional only","Mix of everything"],multi:true},
+  ]},
+  {title:"🌙 Sleep & Daily Routine",attrs:[
+    {id:"wakeTime",q:"Typical wake-up time?",opts:["Before 6am","6-7am","7-8am","After 8am"]},
+    {id:"sleepTime",q:"Lights out time?",opts:["Before 11pm","11pm-midnight","Midnight-1am","Post 1am"]},
+    {id:"sleeper",q:"Light or heavy sleeper?",opts:["Light — any noise wakes me","Medium","Heavy — bomb nahi sunuunga"]},
+    {id:"naps",q:"Daytime naps?",opts:["Daily ritual","Occasionally","Never"]},
+  ]},
+  {title:"🍽️ Food & Diet",attrs:[
+    {id:"diet",q:"Diet type?",opts:["Pure Veg","Eggetarian","Non-Veg","Jain","Vegan"]},
+    {id:"foodSmell",q:"Sensitivity to food smells in room?",opts:["Very sensitive","Somewhat sensitive","Chalta hai yaar"]},
+    {id:"cooking",q:"Cooking in room?",opts:["Often — I run a dhaba","Occasionally","Never — mess zindabad"]},
+  ]},
+  {title:"🧹 Cleanliness & Space",attrs:[
+    {id:"clean",q:"Cleanliness level?",opts:["Monica from Friends level","Neat but not obsessed","Organised chaos","Relaxed — will clean eventually"]},
+    {id:"sharedSurface",q:"Roommate's stuff on shared surfaces?",opts:["Nope — clear lines","Fine within limits","Kuch nahi hoga, chill"]},
+    {id:"chores",q:"Chore-sharing style?",opts:["Strict equal split","Flexible rotation","Figure it out as we go"]},
+  ]},
+  {title:"🔊 Noise & Environment",attrs:[
+    {id:"noiseLevel",q:"Noise tolerance?",opts:["Library vibes only","Moderate is fine","What is noise lol"]},
+    {id:"studyNoise",q:"Music/TV while studying?",opts:["Silence only","Lo-fi allowed","Anything goes"]},
+    {id:"calls",q:"Phone calls in room?",opts:["Always headphones","Short calls OK","Long loud calls, deal"]},
+    {id:"acPref",q:"AC preference?",opts:["Arctic — blast it","Moderate cool","Room temp fine","No AC needed"]},
+  ]},
+  {title:"🧑‍🤝‍🧑 Social & Vibe",attrs:[
+    {id:"personality",q:"Your vibe?",opts:["Full introvert","Ambivert","Full extrovert"]},
+    {id:"guests",q:"Guests in your room?",opts:["Often — open house","Rarely","Never — my sanctum"]},
+    {id:"guestOk",q:"OK with roommate's friends visiting?",opts:["Haan bilkul","Daytime only","Prefer not"]},
+    {id:"conflict",q:"Conflict style?",opts:["Talk immediately","Need a day","Avoid confrontation"]},
+  ]},
+  {title:"🎉 Lifestyle & Habits",attrs:[
+    {id:"smoking",q:"Smoking?",opts:["Yes","Occasionally outside","Never"]},
+    {id:"drinking",q:"Drinking?",opts:["Regularly","Socially","Teetotaller"]},
+    {id:"parties",q:"Party scene?",opts:["My second home","Occasionally","Not my scene"]},
+    {id:"lateNights",q:"Late nights out?",opts:["Frequent","Occasional","Rarely"]},
+    {id:"workout",q:"Workout routine?",opts:["Early morning","Evening","Whenever","I am the workout"]},
+  ]},
+  {title:"📚 Study & Academic Vibe",attrs:[
+    {id:"studyStyle",q:"Study style?",opts:["Complete silence","Light music fine","Anywhere anytime"]},
+    {id:"studyLoc",q:"Where do you usually study?",opts:["In room","Library / outside","Mix of both"]},
+    {id:"stress",q:"How do you handle stress?",opts:["Need quiet space","Unaffected","I need to vent"]},
+  ]},
+  {title:"📱 Tech & Screen",attrs:[
+    {id:"screenNight",q:"Screen time at night?",opts:["Low — phone down by 11","Medium","High — always on"]},
+    {id:"gaming",q:"Gaming?",opts:["Often — do not disturb","Occasionally","Nahi kheltha/khelthi"]},
+    {id:"videoCalls",q:"Video calls?",opts:["Frequent, headphones always","Occasional","Almost never"]},
+  ]},
+  {title:"🌿 Values & Other",attrs:[
+    {id:"religion",q:"Daily prayer / religious routine in room?",opts:["Yes, daily","Occasionally","No"]},
+    {id:"personalSpace",q:"Personal space importance?",opts:["Very important — my corner is sacred","Moderate","Super flexible"]},
+  ]},
+];
+const TOTAL=SECTIONS.reduce((s,sec)=>s+sec.attrs.length,0);
+const MLABELS=[{min:90,label:"Strategic Fit",bg:"#dcfce7",color:"#166534"},{min:78,label:"High Synergy",bg:"#ede9fe",color:"#4c1d95"},{min:65,label:"Solid Pipeline",bg:"#dbeafe",color:"#1e3a8a"},{min:50,label:"Needs Alignment",bg:"#fef3c7",color:"#78350f"},{min:0,label:"Misaligned KPIs",bg:"#fee2e2",color:"#7f1d1d"}];
+const CATS=["Identity","Sleep","Food","Cleanliness","Noise","Social","Lifestyle","Study","Tech","Values"];
+const AVP=[{bg:"#ede9fe",fg:"#4c1d95"},{bg:"#d1fae5",fg:"#064e3b"},{bg:"#fce7f3",fg:"#831843"},{bg:"#dbeafe",fg:"#1e3a8a"},{bg:"#fef3c7",fg:"#78350f"},{bg:"#e0f2fe",fg:"#0c4a6e"}];
+const ORD={wakeTime:["Before 6am","6-7am","7-8am","After 8am"],sleepTime:["Before 11pm","11pm-midnight","Midnight-1am","Post 1am"],noiseLevel:["Library vibes only","Moderate is fine","What is noise lol"],clean:["Monica from Friends level","Neat but not obsessed","Organised chaos","Relaxed — will clean eventually"],acPref:["Arctic — blast it","Moderate cool","Room temp fine","No AC needed"],screenNight:["Low — phone down by 11","Medium","High — always on"]};
+ 
+function avc(n){let h=0;for(const c of n)h=(h*31+c.charCodeAt(0))%AVP.length;return AVP[Math.abs(h)%AVP.length];}
+function ini(n){return n.split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2);}
+function lbl(s){return MLABELS.find(l=>s>=l.min)||MLABELS[MLABELS.length-1];}
+function simScore(id,a,b){if(ORD[id]){const ar=ORD[id],ia=ar.indexOf(a),ib=ar.indexOf(b);if(ia<0||ib<0)return 0.4;const d=Math.abs(ia-ib);return d===0?1:d===1?0.65:d===2?0.3:0.1;}return 0.4;}
+function computeScore(me,other){
+  let tw=0,ts=0,cw=new Array(SECTIONS.length).fill(0),cs=new Array(SECTIONS.length).fill(0);
+  SECTIONS.forEach((sec,si)=>sec.attrs.forEach(attr=>{
+    const ia=(me.importance&&me.importance[attr.id]!==undefined?me.importance[attr.id]:3);
+    const ib=(other.importance&&other.importance[attr.id]!==undefined?other.importance[attr.id]:3);
+    const da=me.dealbreakers&&me.dealbreakers[attr.id];
+    const db=other.dealbreakers&&other.dealbreakers[attr.id];
+    const va=me.profile&&me.profile[attr.id];
+    const vb=other.profile&&other.profile[attr.id];
+    if(!va||!vb)return;
+    const avg=(ia+ib)/2,w=(da||db)?avg*3:avg;
+    const match=Array.isArray(va)?(va.some(v=>Array.isArray(vb)?vb.includes(v):vb===v)?1:0.2):(va===vb?1:(da||db)?0:simScore(attr.id,va,vb));
+    tw+=w;ts+=w*match;cw[si]+=w;cs[si]+=w*match;
+  }));
+  return{overall:tw>0?Math.round((ts/tw)*100):0,cats:SECTIONS.map((_,i)=>cw[i]>0?Math.round((cs[i]/cw[i])*100):null)};
+}
+ 
+const TC={success:"#166534",error:"#991b1b",info:"#1e3a8a",warn:"#78350f"};
+const TI={success:"✅",error:"❌",info:"💡",warn:"⚠️"};
+function toast(msg,type){
+  type=type||"info";
+  const host=document.getElementById("toast-host");
+  const el=document.createElement("div");
+  el.className="toast";
+  el.style.background=TC[type]||TC.info;
+  el.innerHTML="<span>"+(TI[type]||"💡")+"</span><span>"+msg+"</span>";
+  host.appendChild(el);
+  setTimeout(function(){el.classList.add("out");setTimeout(function(){el.remove();},400);},2600);
+}
+ 
+let S={userKey:null,allData:{},tab:"profile",ps:null};
+ 
+function render(){
+  const app=document.getElementById("app");
+  app.innerHTML="";
+  const wrap=document.createElement("div");
+  wrap.appendChild(buildHero());
+  const inner=document.createElement("div");
+  inner.style.padding="0 12px";
+  if(!S.userKey){inner.appendChild(buildAuth());}
+  else{inner.appendChild(buildUserBar());inner.appendChild(buildTabBar());inner.appendChild(buildContent());}
+  wrap.appendChild(inner);
+  app.appendChild(wrap);
+}
+ 
+function build
